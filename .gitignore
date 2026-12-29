@@ -1,0 +1,4 @@
+test/shots/
+app/
+*.zip
+__pycache__/

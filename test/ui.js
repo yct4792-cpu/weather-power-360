@@ -1,0 +1,36 @@
+const req=require('module').createRequire('/home/user/deps/x.js');const {chromium}=req('playwright');let sc=req('@sparticuz/chromium');sc=sc.default||sc;
+const http=require('http'),fs=require('fs'),path=require('path');const ROOT=path.resolve(__dirname,'../app'),S=__dirname+'/shots/';
+const srv=http.createServer((q,r)=>{let f=path.join(ROOT,q.url.split('?')[0]);if(f.endsWith('/'))f+='index.html';if(!fs.existsSync(f)){r.statusCode=404;return r.end();}
+ r.setHeader('content-type',{'.js':'text/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'}[path.extname(f)]||'application/octet-stream');r.end(fs.readFileSync(f));});
+(async()=>{await new Promise(r=>srv.listen(8766,'127.0.0.1',r));
+const b=await chromium.launch({executablePath:await sc.executablePath(),args:sc.args.concat(['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']),headless:true});
+const pg=await b.newPage({viewport:{width:390,height:800},hasTouch:true});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+const url='http://127.0.0.1:8766/index.html';const ok=(c,m)=>console.log((c?'ok   ':'FAIL ')+m);
+await pg.goto(url);await pg.waitForTimeout(20000);await pg.screenshot({path:S+'home.png'});
+ok(await pg.locator('.card').count()===20,'20 cards');
+ok(await pg.evaluate(()=>[...document.querySelectorAll('.card img')].filter(i=>!i.hidden).length),'thumbnails drawn');
+console.log('thumbs',await pg.evaluate(()=>[...document.querySelectorAll('.card img')].filter(i=>!i.hidden).length));
+await pg.fill('#q','snow');ok(await pg.locator('.card').count()===1,'search');await pg.fill('#q','');
+await pg.click('#cats [data-c=gen]');console.log('gen cards',await pg.locator('.card').count());await pg.click('#cats [data-c=all]');
+await pg.click('.card[href="#t-rain"]');await pg.waitForTimeout(2500);await pg.screenshot({path:S+'topic.png'});
+await pg.click('#pp');ok(await pg.textContent('#pp')==='▶','pause');await pg.click('#pp');
+await pg.click('#steps [data-i="5"]');await pg.waitForTimeout(800);ok((await pg.textContent('#info')).includes('6 / 7'),'step chip');
+for(let i=0;i<9;i++)await pg.click('#zin');await pg.waitForTimeout(900);ok(await pg.evaluate(()=>window.W360.current.st.mode==='micro'),'zooming in opens micro');
+for(let i=0;i<9;i++)await pg.click('#zout');await pg.waitForTimeout(900);ok(await pg.evaluate(()=>window.W360.current.st.mode==='real'),'zooming out returns');
+await pg.locator('#scrub').evaluate(e=>{e.value=250;e.dispatchEvent(new Event('input'))});await pg.waitForTimeout(600);ok((await pg.textContent('#info')).includes('3 / 7'),'scrub');
+await pg.click('#full');await pg.waitForTimeout(900);await pg.screenshot({path:S+'full.png'});await pg.click('#full');
+await pg.click('#modes [data-m=micro]');await pg.waitForTimeout(900);await pg.click('#back');
+for(const btn of await pg.locator('.quiz').all()){await btn.locator('button[data-ok="1"]').click();}
+ok((await pg.textContent('#got')).includes('3 / 3'),'quiz stars');
+await pg.locator('#got').scrollIntoViewIfNeeded();await pg.screenshot({path:S+'bottom.png'});
+await pg.click('#nav a[href="#journey"]');await pg.waitForTimeout(500);await pg.screenshot({path:S+'journey.png'});
+await pg.click('a[href="#t-tap-4"]');await pg.waitForTimeout(1500);ok((await pg.textContent('#info')).includes('5 / 10'),'journey link opens the right step');
+await pg.click('#nav a[href="#quiz"]');await pg.waitForTimeout(800);ok(await pg.locator('.quiz').count()===10,'10 quiz questions');
+await pg.click('#nav a[href="#about"]');await pg.screenshot({path:S+'about.png'});
+await pg.click('[data-l=en]');await pg.click('#theme');await pg.click('#nav a[href="#home"]');await pg.waitForTimeout(1500);await pg.screenshot({path:S+'dark-en.png'});await pg.click('#theme');
+await pg.click('[data-l=zh]');await pg.goto(url+'#t-grid');await pg.waitForTimeout(1500);await pg.screenshot({path:S+'zh-grid.png'});
+await pg.setViewportSize({width:320,height:640});await pg.waitForTimeout(800);await pg.screenshot({path:S+'small.png'});
+ok(await pg.evaluate(()=>document.querySelector('#view').scrollWidth<=document.querySelector('#view').clientWidth+1),'no sideways overflow at 320');
+await pg.setViewportSize({width:1200,height:800});await pg.waitForTimeout(1200);await pg.screenshot({path:S+'wide.png'});
+ok(await pg.evaluate(()=>navigator.serviceWorker.getRegistrations().then(r=>true)),'sw api');
+console.log(errs.length?errs.slice(0,10).join('\n'):'no errors');await b.close();srv.close();})();
